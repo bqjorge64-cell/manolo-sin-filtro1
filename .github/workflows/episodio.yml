@@ -1,0 +1,20 @@
+name: Generar episodio de Manolo
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generar guion
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 generar.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: episodio
+          path: salida/
+          retention-days: 7
