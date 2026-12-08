@@ -1,4 +1,5 @@
 import pathlib, subprocess, math, wave, json, shutil
+from array import array
 from PIL import Image, ImageDraw, ImageFont
 O=pathlib.Path("salida"); O.mkdir(exist_ok=True)
 W,H,FPS=720,1280,24
@@ -15,14 +16,26 @@ def render(ep):
         p=O/f"voz_{i}.wav"
         model="es_ES-davefx-medium.onnx"
         subprocess.run(["python","-m","piper","-m",model,"-f",str(p)],input=s["texto"].encode(),check=True)
-        with wave.open(str(p)) as a: dur=a.getnframes()/a.getframerate()
-        audio.append(p); timeline.append((now,now+dur,s)); now+=dur
+        with wave.open(str(p)) as a:
+            rate=a.getframerate()
+            dur=a.getnframes()/rate
+            if a.getsampwidth()!=2 or a.getnchannels()!=1: raise ValueError("Se requiere PCM mono de 16 bits")
+            samples=array("h",a.readframes(a.getnframes()))
+        levels=[]
+        for k in range(math.ceil(dur*FPS)):
+            seg=samples[int(k*rate/FPS):int((k+1)*rate/FPS)]
+            levels.append(math.sqrt(sum(v*v for v in seg)/max(1,len(seg))))
+        peak=max(500,max(levels,default=0))
+        s["niveles"]=[min(1,max(0,(v/peak-.045)*2.5)) for v in levels]
+        pause=round(rate*.35)/rate
+        audio.append(p); timeline.append((now,now+dur+pause,s)); now+=dur+pause
     with wave.open(str(audio[0])) as a:
         params=a.getparams()
     with wave.open(str(O/"manolo.wav"),"wb") as w:
         w.setparams(params)
         for p in audio:
             with wave.open(str(p)) as a: w.writeframes(a.readframes(a.getnframes()))
+            w.writeframes(b"\x00" * (round(params.framerate*.35)*params.sampwidth*params.nchannels))
     return timeline,now
 def draw(t,local,s,title):
     im=Image.new("RGB",(W,H),BG); d=ImageDraw.Draw(im)
@@ -83,8 +96,13 @@ def draw(t,local,s,title):
             else: d.ellipse((ex-4,hy-5,ex+4,hy+5),fill=INK)
             line([(ex-7,hy-12),(ex+7,hy-14+(3 if active else 0))],3)
         if active:
-            m=4+abs(math.sin(local*13))*11
-            ell((x-12,hy+16-m/2,x+12,hy+16+m/2),INK)
+            levels=s.get("niveles",[])
+            k=int(local*FPS)
+            amp=levels[k] if k<len(levels) else 0
+            if amp>.04:
+                m=3+amp*15
+                ell((x-12,hy+16-m/2,x+12,hy+16+m/2),INK)
+            else: line([(x-9,hy+17),(x+9,hy+17)],3)
         else: line([(x-9,hy+17),(x+9,hy+17)],3)
         txt(x,y+193,name,S)
         return x,hy-50
@@ -114,6 +132,8 @@ def main():
     epfile=O/"episodio.json"
     ep=json.loads(epfile.read_text()) if epfile.exists() else TEST
     timeline,total=render(ep)
+    if epfile.exists() and not 90<=total<=150:
+        raise ValueError(f"Episodio fuera del intervalo de duración 90-150 segundos: {total:.1f}s")
     ff=shutil.which("ffmpeg")
     cmd=[ff,"-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","pipe:0","-i",str(O/"manolo.wav"),"-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-shortest","-movflags","+faststart",str(O/"manolo.mp4")]
     p=subprocess.Popen(cmd,stdin=subprocess.PIPE); j=0
@@ -126,5 +146,9 @@ def main():
     finally:
         p.stdin.close(); status=p.wait()
     if status: raise RuntimeError("FFmpeg fallo")
-    print("Animacion 2D generada",total,flush=True)
+    probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-of","json",str(O/"manolo.mp4")]))
+    durations={s["codec_type"]:float(s["duration"]) for s in probe["streams"] if s["codec_type"] in ("audio","video")}
+    if set(durations)!={"audio","video"} or abs(durations["audio"]-durations["video"])>.15: raise RuntimeError(f"Desfase de pistas: {durations}")
+    (O/"control_calidad.json").write_text(json.dumps({"duracion":total,"pistas":durations,"escenas":[{"inicio":a,"fin":b,"personaje":s["personaje"],"accion":s["accion"]} for a,b,s in timeline]},indent=2))
+    print("Animacion 2D generada",total,"Pistas:",durations,flush=True)
 if __name__=="__main__": main()
