@@ -15,9 +15,12 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from generar import AVISO_IA, normalizar
 
 API = "https://open.tiktokapis.com/v2/post/publish"
-DISCLOSURE = "Contenido generado con IA."
+DISCLOSURE = AVISO_IA
+TAGS_BASE = ("#ManoloSinFiltro", "#HumorDeOficina")
+TAGS_GENERICOS = {"fyp", "foryou", "foryoupage", "parati", "viral", "tendencia", "trending", "tiktok"}
 SHA256 = re.compile(r"[0-9a-f]{64}")
 BEARER = re.compile(r"[A-Za-z0-9._~+/-]+=*")
 API_CODE = re.compile(r"[a-zA-Z0-9_]{1,100}")
@@ -68,6 +71,24 @@ def write_atomic(path, text):
             temporary_path.unlink(missing_ok=True)
 
 
+def caption_text(description, hashtags):
+    hook = re.sub(re.escape(DISCLOSURE), "", description, flags=re.IGNORECASE)
+    hook = " ".join(hook.split())
+    if len(hook) > 110:
+        hook = hook[:109].rsplit(" ", 1)[0].rstrip(" ,;:.!?¿¡") + "…"
+    tags = list(TAGS_BASE)
+    used = TAGS_GENERICOS | {normalizar(tag).replace(" ", "") for tag in tags}
+    for tag in hashtags:
+        key = normalizar(tag).replace(" ", "")
+        if key and key not in used:
+            tags.append(tag)
+            used.add(key)
+        if len(tags) == 5:
+            break
+    description = f"{hook} {DISCLOSURE}".strip()
+    return description, tags, f"{description}\n\n{' '.join(tags)}\n"
+
+
 def validate_episode(episode_dir):
     report = read_json(episode_dir / "control_calidad.json")
     episode_id = report.get("episodio_id")
@@ -100,9 +121,7 @@ def validate_episode(episode_dir):
     ):
         raise PublicationError("Los metadatos del episodio están incompletos o no coinciden.")
 
-    if DISCLOSURE.casefold() not in description.casefold():
-        description = f"{description.strip()} {DISCLOSURE}"
-    caption = f"{title.strip()}\n\n{description.strip()}\n\n{' '.join(hashtags)}\n"
+    description, hashtags, caption = caption_text(description, hashtags)
     if len(caption.encode("utf-16-le")) // 2 > 2200:
         raise PublicationError("El texto supera el límite de TikTok de 2200 unidades UTF-16.")
     return {

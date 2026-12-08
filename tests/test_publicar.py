@@ -49,6 +49,16 @@ class PublicationTests(unittest.TestCase):
         output = (self.episode / "texto_tiktok.txt").read_text(encoding="utf-8")
         self.assertIn("Contenido generado con IA.", output)
         self.assertIn("#ManoloSinFiltro #HumorDeOficina", output)
+        self.assertNotIn("El informe eterno", output)
+
+    def test_caption_shortens_old_description_and_prioritizes_topic_tags(self):
+        long_text = "El jefe instala un escáner que exige sonreír hasta para fichar. " * 4
+        description, tags, caption = publicar.caption_text(long_text + publicar.DISCLOSURE, [
+            "#Viral", "#Para_Ti", "#ManoloSinFiltro", "#EscánerFacial", "#EscanerFacial", "#FicharEnElTrabajo",
+        ])
+        self.assertLessEqual(len(description), 110 + 1 + len(publicar.DISCLOSURE))
+        self.assertEqual(tags, ["#ManoloSinFiltro", "#HumorDeOficina", "#EscánerFacial", "#FicharEnElTrabajo"])
+        self.assertEqual(caption.count(publicar.DISCLOSURE), 1)
 
     def test_rejects_demo_and_changed_video(self):
         self.report["modo"] = "demo"

@@ -22,7 +22,7 @@ La producción necesita `GEMINI_API_KEY`. Si hay que configurarla, crea una clav
 
 ## Publicación en TikTok
 
-Para **Manolo Sin Filtro**, descarga `manolo.mp4` y `texto_tiktok.txt` del episodio aprobado, súbelos a [TikTok Studio](https://www.tiktok.com/tiktokstudio) y activa la etiqueta de contenido generado con IA cuando corresponda. Usa la programación de TikTok Studio para agrupar episodios si la opción está disponible en tu cuenta.
+Cada episodio aprobado incluye un gancho corto, el aviso de contenido generado con IA y hasta cinco hashtags de la serie y del tema del vídeo. El horario editorial es **20:00 (Europe/Madrid)**. Para la vía de TikTok Studio, descarga `manolo.mp4` y `texto_tiktok.txt`, activa la etiqueta de contenido generado con IA cuando corresponda y selecciona la hora de publicación si la programación está disponible. [TikTok Studio](https://www.tiktok.com/tiktokstudio)
 
 Las reglas de TikTok excluyen de Direct Post las utilidades privadas para las cuentas del propio equipo. El módulo `publicar.py` prepara los archivos de entrega y, si TikTok aprueba una integración con `video.upload`, ofrece el envío oficial de un borrador de un vídeo revisado y autorizado. La confirmación final ocurre en TikTok. Consulta [publicación y autorización](docs/tiktok.md).
 

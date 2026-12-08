@@ -269,8 +269,11 @@ Para teclear, usa oficina, reunion, rrhh, recepcion o remoto: en cafe no hay tec
 Alterna gestos significativos con pausas visuales; no repitas el mismo gesto en turnos consecutivos.
 No incluyas acotaciones entre paréntesis, emojis, URLs ni onomatopeyas que alarguen las voces.
 Escribe con letras los números que se pronuncien. Cada texto debe tener hasta 25 palabras y 170 caracteres.
-Pon un título de hasta 58 caracteres, descripción de 12 a 230, premisa y giro de 12 a 220,
-remate de 12 a 170 y 2 a 6 hashtags con #. Describe el chiste específico de cierre en remate,
+Pon un título de hasta 58 caracteres y una descripción para TikTok de hasta 100 caracteres.
+En la descripción, escribe un gancho concreto en una frase y guarda la sorpresa del remate.
+Añade tres hashtags específicos del chiste: su situación, su objeto o su tema en la oficina.
+Evita etiquetas genéricas como #FYP, #ParaTi y #Viral. El sistema añade la marca y el género.
+Escribe premisa y giro de 12 a 220 caracteres y remate de 12 a 170. Describe el chiste específico de cierre en remate,
 sin copiar la frase recurrente de Manolo. No copies guiones, marcas o personajes ajenos.
 Escribe premisa, giro y remate suficientemente específicos para reconocer una historia repetida.
 """
