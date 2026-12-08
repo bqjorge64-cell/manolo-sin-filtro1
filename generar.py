@@ -4,7 +4,7 @@ key = os.environ["GEMINI_API_KEY"]
 base = "https://generativelanguage.googleapis.com/v1beta/"
 def request(path, data=None):
     req = urllib.request.Request(base + path, data=None if data is None else json.dumps(data).encode(), headers={"x-goog-api-key": key, "Content-Type":"application/json"})
-    with urllib.request.urlopen(req, timeout=60) as response:
+    with urllib.request.urlopen(req, timeout=20) as response:
         return json.load(response)
 
 models = request("models").get("models", [])
@@ -20,12 +20,15 @@ for model in choices[:6]:
     try:
         result = request(model + ":generateContent", {"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseMimeType":"application/json"}})
         break
-    except urllib.error.HTTPError as error:
-        print("Respuesta HTTP:", error.code, flush=True)
-        if error.code not in (400, 404, 429, 500, 502, 503, 504):
-            raise
-        if error.code in (429, 500, 502, 503, 504):
-            time.sleep(3)
+    except (TimeoutError, urllib.error.URLError) as error:
+        if isinstance(error, urllib.error.HTTPError):
+            if error.code not in (400, 404, 429, 500, 502, 503, 504):
+                raise
+            print("Respuesta HTTP:", error.code, flush=True)
+        else:
+            print("Conexión temporalmente no disponible", flush=True)
+        time.sleep(2)
+        continue
 else:
     raise RuntimeError("Ninguno de los modelos probados admite la solicitud.")
 episode = json.loads("".join(p.get("text","") for p in result["candidates"][0]["content"]["parts"]))
