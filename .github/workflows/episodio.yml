@@ -1,5 +1,11 @@
 name: Generar episodio de Manolo
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'animar.py'
+      - 'generar.py'
+      - '.github/workflows/episodio.yml'
   schedule:
     - cron: '17 17 * * *'
   workflow_dispatch:
@@ -16,7 +22,7 @@ permissions:
 jobs:
   generar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Preparar guion fijo de prueba
