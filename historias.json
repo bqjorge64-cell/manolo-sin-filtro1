@@ -214,5 +214,37 @@
     "publicacion_tiktok": "47a8d2d7-e735-4959-ae43-d60de7a4e853",
     "repositorio": "bqjorge64-cell/manolo-sin-filtro1",
     "revision": "3691ec7"
+  },
+  {
+    "id": "e73912841638de4e261084e8599f4a6051c17bd6faa8c8e298aea088f8d218bc",
+    "titulo": "Mi silla está en subasta",
+    "premisa": "Manolo pierde la silla en una subasta interna que cobra por sentarse y mover el asiento.",
+    "giro": "El comprador externo resulta ser la propia empresa y el jefe tiene que firmar la entrega de su silla de siempre.",
+    "remate": "El jefe no puede sentarse hasta que declare entregada en la aplicación la silla que ya tenía.",
+    "lineas": [
+      "mi silla tiene ruedas tres tornillos y una clausula de permanencia hoy me la han embargado por llegar sentado",
+      "compras ha activado la subasta de mobiliario si nadie puja por tu silla pasa automaticamente al departamento mas rentable",
+      "y como se mide la rentabilidad de una persona sentada porque yo de pie produzco las mismas ganas de largarme",
+      "vamos a monetizar las posturas teneis veinte puntos para pujar si apoyais la espalda hay un suplemento de ergonomia premium",
+      "ojo que bajar la palanca cuenta como consumo energetico te han quitado dos puntos por intentar llegar al teclado",
+      "pues pongo la silla al minimo y hago el excel desde el suelo a esto lo llamaremos teletrabajo subterraneo",
+      "lo de trabajar mas abajo me interesa podemos poner otros tres empleados debajo de la mesa y ahorrar una planta entera",
+      "se ha unido un comprador externo ofrece cuatrocientos euros por el asiento de direccion y pide que incluya el respaldo",
+      "ese asiento se reserva al comite ejecutivo es el unico que gira sin emitir el sonido de un animal herido",
+      "pues la tuya acaba de dar tres vueltas al ver el precio parece que ella si sabe lo que vale",
+      "el comprador acaba de ganar segun el albaran viene a por ella ahora pide acercarla a la puerta de carga",
+      "vendamos la silla de manolo para recuperar la mia si falta dinero quitad la partida de papel higienico de dos capas",
+      "que rapido te organizas cuando el que se queda de pie eres tu el martes tardaste dos horas en abrir una grapadora",
+      "espera el comprador externo es nuestra propia empresa gano con la tarjeta de gastos que dejaste conectada para pagar los cafes",
+      "entonces puedo conservar la silla dile a contabilidad que la compra ha sido una inversion estrategica en la continuidad del liderazgo",
+      "claro y te paso este albaran para que firmes la recepcion de la silla que ya estabas usando desde hace quince anos",
+      "el sistema exige dos fotos una de la silla y otra del comprador mostrando el articulo y un papel con la fecha",
+      "no me vais a hacer ensenar el asiento como si estuviera vendiendo una bicicleta me niego a participar en eso",
+      "sientate mientras lo piensas ah no puedes en la aplicacion todavia pone pendiente de entrega"
+    ],
+    "fecha_utc": "2026-12-10",
+    "sha256": "39048f7d06fe52f9ab89e00533ae99a2d7a7552632d6d36f5b247f30c3dc98fe",
+    "publicacion_tiktok": "73e8ff99-86ce-48f4-9914-d7599fdfe27c",
+    "origen": "render local"
   }
 ]
