@@ -14,7 +14,7 @@ if not available:
 preferred = os.getenv("GEMINI_MODEL")
 choices = sorted(available, key=lambda m: (m != preferred, "latest" not in m, "lite" not in m))
 today = datetime.date.today().isoformat()
-prompt = f"""Escribe un episodio original de humor laboral para TikTok, fecha {today}. Personaje ficticio Manolo García, 43 años, español, sarcástico, voz grave, trabajador de oficina. Guion hablado de 85 a 110 palabras, con gancho inmediato, situación absurda, giro cómico y cierre 'Y mañana, otra vez la misma mierda'. No imites personajes reales ni inventes noticias. Devuelve únicamente JSON con claves titulo, guion y descripcion. La descripción debe identificar el contenido como generado con IA."""
+prompt = f"""Escribe un episodio original de humor laboral para TikTok, fecha {today}. Personaje ficticio Manolo García, 43 años, español, sarcástico, voz grave, trabajador de oficina. Guion hablado de aproximadamente dos minutos, normalmente entre 210 y 310 palabras, variando naturalmente según la historia. Prioriza el ritmo y la calidad narrativa: no rellenes ni cortes la historia para alcanzar una duración exacta. Incluye gancho inmediato, situación absurda, escalada cómica, giro final y cierre 'Y mañana, otra vez la misma mierda'. No imites personajes reales ni inventes noticias. Devuelve únicamente JSON con claves titulo, guion y descripcion. La descripción debe identificar el contenido como generado con IA."""
 for model in choices[:6]:
     print("Probando modelo:", model, flush=True)
     try:
