@@ -1,11 +1,16 @@
 name: Generar episodio de Manolo
 on:
+  schedule:
+    - cron: '17 17 * * *'
   workflow_dispatch:
     inputs:
       prueba_voz:
         description: Probar voz sin Gemini
         type: boolean
-        default: true
+        default: false
+concurrency:
+  group: manolo-episodio
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -44,6 +49,7 @@ jobs:
           command -v ffmpeg
           python animar.py
       - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
         with:
           name: episodio
           path: salida/
