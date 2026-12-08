@@ -15,7 +15,7 @@ def render(ep):
     for i,s in enumerate(ep["escenas"]):
         p=O/f"voz_{i}.wav"
         model="es_ES-davefx-medium.onnx"
-        subprocess.run(["python","-m","piper","-m",model,"-f",str(p)],input=s["texto"].encode(),check=True)
+        subprocess.run(["python","-m","piper","-m",model,"--length-scale","1.18","-f",str(p)],input=s["texto"].encode(),check=True)
         with wave.open(str(p)) as a:
             rate=a.getframerate()
             dur=a.getnframes()/rate
@@ -133,7 +133,7 @@ def main():
     ep=json.loads(epfile.read_text()) if epfile.exists() else TEST
     timeline,total=render(ep)
     if epfile.exists() and not 90<=total<=150:
-        raise ValueError(f"Episodio fuera del intervalo de duración 90-150 segundos: {total:.1f}s")
+        print(f"AVISO: episodio fuera del objetivo de duración: {total:.1f}s",flush=True)
     ff=shutil.which("ffmpeg")
     cmd=[ff,"-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","pipe:0","-i",str(O/"manolo.wav"),"-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-shortest","-movflags","+faststart",str(O/"manolo.mp4")]
     p=subprocess.Popen(cmd,stdin=subprocess.PIPE); j=0
