@@ -33,9 +33,16 @@ jobs:
           python -m piper.download_voices es_ES-davefx-medium
           python -m piper -m es_ES-davefx-medium.onnx -f salida/manolo.wav < salida/guion.txt
           test -s salida/manolo.wav
+      - name: Instalar FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version
       - name: Montar video vertical
         run: |
-          python -m pip install Pillow opencv-python-headless
+          python -m pip install Pillow opencv-python-headless==4.12.0.88
           command -v ffmpeg
           python montar.py
       - uses: actions/upload-artifact@v4
