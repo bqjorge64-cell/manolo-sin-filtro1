@@ -1,6 +1,11 @@
 name: Preparar tanda de diciembre
 on:
   workflow_dispatch:
+    inputs:
+      dias:
+        description: Días pendientes separados por comas (vacío prepara el mes)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -14,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
-      max-parallel: 4
+      max-parallel: 2
       fail-fast: false
       matrix:
         include:
@@ -52,12 +57,13 @@ jobs:
       - name: Generar los vídeos de la tanda
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.1-flash-lite' }}
+          DIAS: ${{ inputs.dias }}
           INICIO: ${{ matrix.inicio }}
           FIN: ${{ matrix.fin }}
         run: |
           python historial.py cargar --fecha 2026-12-10 --archivo .estado/historias.json
-          python tanda.py "$INICIO" "$FIN"
+          python tanda.py "$INICIO" "$FIN" --dias "$DIAS"
       - uses: actions/upload-artifact@v6
         if: always()
         with:

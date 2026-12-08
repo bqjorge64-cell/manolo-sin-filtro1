@@ -30,6 +30,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('inicio', type=int, choices=range(10, 32))
     parser.add_argument('fin', type=int, choices=range(10, 32))
+    parser.add_argument('--dias', default="", help="Días pendientes separados por comas")
     args = parser.parse_args()
     if args.fin < args.inicio:
         parser.error('El día final debe ser igual o posterior al inicial')
@@ -37,11 +38,12 @@ def main():
     history_path = Path('.estado/historias.json')
     history = read_history(history_path)
     failed = []
-    for day in range(args.inicio, args.fin + 1):
+    selected = {int(day) for day in args.dias.split(",")} if args.dias else set(range(10, 32))
+    for day in sorted(selected.intersection(range(args.inicio, args.fin + 1))):
         scheduled = date(2026, 12, day)
         folder = Path('tanda') / scheduled.isoformat()
         settings = SimpleNamespace(demo=False, output=folder, voices=Path('voces'),
-                                   history=history_path, topic=TEMAS[day - 10])
+                                   history=history_path, topic=TEMAS[day - 10] + ". Usa exclusivamente Manolo, Jefe y Laura durante todo el episodio. Limita la trama a dos lugares. Para los hashtags escribe tres expresiones juntas con # delante de cada una, por ejemplo #ReunionAbsurda, sin espacios internos ni guiones.")
         print(f'Preparando episodio del {scheduled}: {settings.topic}', flush=True)
         try:
             run(settings)
