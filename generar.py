@@ -14,11 +14,16 @@ if not available:
 preferred = os.getenv("GEMINI_MODEL")
 choices = sorted(available, key=lambda m: (m != preferred, "latest" not in m, "lite" not in m))
 today = datetime.date.today().isoformat()
-prompt = f"""Escribe una comedia laboral ORIGINAL en español para una serie de dibujos animados llamada Manolo Sin Filtro, fecha {today}. Entre 210 y 310 palabras en total, repartidas en 15 a 25 intervenciones breves de diálogo. Usa humor absurdo y sarcástico, con gancho, escalada y giro final. Reparto fijo: Manolo, Jefe, Laura. Devuelve únicamente JSON con titulo, descripcion (indicar generado con IA), escenas (lista). Cada escena tiene lugar (reunion, oficina o cafe), personaje (Manolo, Jefe o Laura), accion (hablar, senalar, encogerse, teclear o caminar) y texto (diálogo hablado, máximo 25 palabras). Usa acciones coherentes con el diálogo y cambia de lugar cuando tenga sentido. Si el personaje camina, usa oficina o cafe. En oficina usa Manolo o Laura o Jefe; en reunion pueden hablar todos. Final de Manolo: Y mañana, otra vez la misma mierda. No copies guiones ni personajes ajenos."""
-for model in choices[:6]:
+prompt = f"""Escribe una comedia laboral ORIGINAL en español para una serie de dibujos animados llamada Manolo Sin Filtro, fecha {today}. Entre 290 y 350 palabras HABLADAS en total, repartidas en 20 a 30 intervenciones de diálogo. Cuenta las palabras de los campos texto, no las del JSON; no termines antes de alcanzar 290 palabras. Usa humor absurdo y sarcástico, con gancho, escalada y giro final. Reparto fijo: Manolo, Jefe, Laura. Devuelve únicamente JSON con titulo, descripcion (indicar generado con IA), escenas (lista). Cada escena tiene lugar (reunion, oficina o cafe), personaje (Manolo, Jefe o Laura), accion (hablar, senalar, encogerse, teclear o caminar) y texto (diálogo hablado, máximo 25 palabras). Usa acciones coherentes con el diálogo y cambia de lugar cuando tenga sentido. Si el personaje camina, usa oficina o cafe. En oficina usa Manolo o Laura o Jefe; en reunion pueden hablar todos. Final de Manolo: Y mañana, otra vez la misma mierda. No copies guiones ni personajes ajenos."""
+for model in (choices[:3]*2):
     print("Probando modelo:", model, flush=True)
     try:
         result = request(model + ":generateContent", {"contents":[{"parts":[{"text":prompt}]}],"generationConfig":{"responseMimeType":"application/json"}})
+        candidate=json.loads("".join(p.get("text","") for p in result["candidates"][0]["content"]["parts"]))
+        count=sum(len(s.get("texto","").split()) for s in candidate.get("escenas",[]))
+        print("Palabras habladas:",count,flush=True)
+        if not 290<=count<=350:
+            continue
         break
     except (TimeoutError, urllib.error.URLError) as error:
         if isinstance(error, urllib.error.HTTPError):
