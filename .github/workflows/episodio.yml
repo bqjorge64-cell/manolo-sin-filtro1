@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: ${{ !inputs.prueba_voz }}
 
@@ -65,13 +65,13 @@ jobs:
           fi
           echo "accion=generar" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: steps.plan.outputs.accion == 'generar' || steps.plan.outputs.accion == 'demo'
         with:
           python-version: '3.12'
           cache: pip
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         if: steps.plan.outputs.accion == 'generar' || steps.plan.outputs.accion == 'demo'
         with:
           path: voces
@@ -119,7 +119,7 @@ jobs:
 
       - name: Archivar el vídeo validado, el guion y el control de calidad
         if: steps.plan.outputs.accion == 'generar' || steps.plan.outputs.accion == 'demo'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.plan.outputs.artefacto }}
           path: |
@@ -140,7 +140,7 @@ jobs:
 
       - name: Conservar diagnósticos si falla el episodio
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: diagnostico-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
