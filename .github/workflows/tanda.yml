@@ -1,0 +1,71 @@
+name: Preparar tanda de diciembre
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tanda-diciembre-manolo
+  cancel-in-progress: false
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      max-parallel: 4
+      fail-fast: false
+      matrix:
+        include:
+          - {inicio: 10, fin: 15}
+          - {inicio: 16, fin: 21}
+          - {inicio: 22, fin: 27}
+          - {inicio: 28, fin: 31}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/cache/restore@v5
+        with:
+          path: voces/*.onnx*
+          key: ${{ runner.os }}-piper-davefx-sharvard-carlfm-mls_10246-mls_9972-${{ hashFiles('requirements.txt') }}
+      - name: Preparar dependencias
+        run: |
+          python -m pip --timeout 20 --retries 2 install -r requirements.txt
+          timeout --kill-after=5s 110s python -m piper_tts.download_voices --download-dir voces \
+            es_ES-davefx-medium es_ES-sharvard-medium es_ES-carlfm-x_low es_ES-mls_10246-low es_ES-mls_9972-low
+          paquetes=()
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            paquetes+=(ffmpeg)
+          fi
+          if [[ ! -r /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]]; then
+            paquetes+=(fonts-dejavu-core)
+          fi
+          if (( ${#paquetes[@]} )); then
+            red=(-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+            sudo apt-get "${red[@]}" update
+            sudo apt-get "${red[@]}" install -y --no-install-recommends "${paquetes[@]}"
+          fi
+      - name: Generar los vídeos de la tanda
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          INICIO: ${{ matrix.inicio }}
+          FIN: ${{ matrix.fin }}
+        run: |
+          python historial.py cargar --fecha 2026-12-10 --archivo .estado/historias.json
+          python tanda.py "$INICIO" "$FIN"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: diciembre-${{ matrix.inicio }}-${{ matrix.fin }}
+          compression-level: 0
+          retention-days: 7
+          path: |
+            tanda/**/*mp4
+            tanda/**/*json
+            tanda/**/*txt
+            tanda/**/*jpg

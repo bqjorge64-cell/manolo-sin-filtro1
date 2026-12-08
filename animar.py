@@ -26,7 +26,12 @@ def prepare_audio(args, report):
     history = [] if args.demo else read_history(args.history)
     report["episodios_comparados"] = len(history)
     client = None if args.demo else Gemini()
-    episode = (json.loads(DEMO.read_text(encoding="utf-8")) if args.demo else client.generate(history))
+    if args.demo:
+        episode = json.loads(DEMO.read_text(encoding="utf-8"))
+    elif getattr(args, "topic", None):
+        episode = client.generate(history, topic=args.topic)
+    else:
+        episode = client.generate(history)
     piper = PiperSynthesizer(args.voices)
     for attempt in range(MAX_REVISIONS + 1):
         episode = validate_episode(episode)
