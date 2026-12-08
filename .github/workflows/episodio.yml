@@ -1,6 +1,11 @@
 name: Generar episodio de Manolo
 on:
   workflow_dispatch:
+    inputs:
+      prueba_voz:
+        description: Probar voz sin Gemini
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -9,7 +14,13 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+      - name: Preparar guion fijo de prueba
+        if: ${{ inputs.prueba_voz }}
+        run: |
+          mkdir -p salida
+          printf '%s\n' 'Hoy mi jefe nos ha convocado a una reunión para decirnos que tenemos demasiadas reuniones. He preguntado si no podía mandarlo por correo. Ahora tengo otra reunión para hablar de mi actitud. Y mañana, otra vez la misma mierda.' > salida/guion.txt
       - name: Generar guion
+        if: ${{ !inputs.prueba_voz }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python3 generar.py
