@@ -1,4 +1,4 @@
-import os, json, urllib.request, urllib.error, datetime, pathlib
+import os, json, urllib.request, urllib.error, datetime, pathlib, time
 
 key = os.environ["GEMINI_API_KEY"]
 base = "https://generativelanguage.googleapis.com/v1beta/"
@@ -12,7 +12,7 @@ available = [m["name"] for m in models if "generateContent" in m.get("supportedG
 if not available:
     raise RuntimeError("No hay modelos Flash compatibles disponibles.")
 preferred = os.getenv("GEMINI_MODEL")
-choices = sorted(available, key=lambda m: (m != preferred, m != "models/gemini-2.5-flash", "lite" not in m))
+choices = sorted(available, key=lambda m: (m != preferred, "latest" not in m, "lite" not in m))
 today = datetime.date.today().isoformat()
 prompt = f"""Escribe un episodio original de humor laboral para TikTok, fecha {today}. Personaje ficticio Manolo García, 43 años, español, sarcástico, voz grave, trabajador de oficina. Guion hablado de 85 a 110 palabras, con gancho inmediato, situación absurda, giro cómico y cierre 'Y mañana, otra vez la misma mierda'. No imites personajes reales ni inventes noticias. Devuelve únicamente JSON con claves titulo, guion y descripcion. La descripción debe identificar el contenido como generado con IA."""
 for model in choices[:6]:
@@ -22,8 +22,10 @@ for model in choices[:6]:
         break
     except urllib.error.HTTPError as error:
         print("Respuesta HTTP:", error.code, flush=True)
-        if error.code not in (400, 404):
+        if error.code not in (400, 404, 429, 500, 502, 503, 504):
             raise
+        if error.code in (429, 500, 502, 503, 504):
+            time.sleep(3)
 else:
     raise RuntimeError("Ninguno de los modelos probados admite la solicitud.")
 episode = json.loads("".join(p.get("text","") for p in result["candidates"][0]["content"]["parts"]))
