@@ -1,0 +1,50 @@
+name: Validar cambios de Manolo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.py'
+      - 'tests/**'
+      - 'assets/**'
+      - 'historias_previas.json'
+      - 'requirements.txt'
+      - '.github/workflows/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '**.py'
+      - 'tests/**'
+      - 'assets/**'
+      - 'historias_previas.json'
+      - 'requirements.txt'
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manolo-validacion-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Instalar las dependencias de las pruebas
+        run: |
+          python -m pip install -r requirements.txt
+          if [[ ! -r /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+          fi
+      - name: Ejecutar las pruebas sin credenciales ni modelos
+        run: python -m unittest discover -s tests -v

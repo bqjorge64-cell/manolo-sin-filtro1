@@ -1,106 +1,123 @@
-"""Montaje 2D con movimiento de cámara y boca reactiva al audio."""
-import pathlib, subprocess, wave, math, json, shutil
-from array import array
-from PIL import Image, ImageOps, ImageDraw, ImageFilter
+"""Codificación del dibujo fotograma a fotograma y comprobación del MP4."""
 
-out = pathlib.Path("salida")
-W,H,FPS = 720,1280,24
-img = ImageOps.fit(Image.open("Manolo sin filtro en la oficina.png").convert("RGB"), (W,H), centering=(0.5,0.45))
-audio = out / "manolo.wav"
-with wave.open(str(audio)) as w:
-    rate, channels, width = w.getframerate(), w.getnchannels(), w.getsampwidth()
-    duration = w.getnframes()/rate
-    raw = w.readframes(w.getnframes())
-if width != 2:
-    raise ValueError("Se requiere WAV PCM de 16 bits")
-samples = array("h", raw)
-words = (out/"guion.txt").read_text(encoding="utf-8").split()
-chunks = [words[i:i+6] for i in range(0,len(words),6)]
-weights = [sum(len(w) for w in c)+3*len(c) for c in chunks]
-def stamp(t):
-    ms=round(t*1000)
-    return f"{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}"
-elapsed=0
-with (out/"subtitulos.srt").open("w",encoding="utf-8") as f:
-    for i,(chunk,weight) in enumerate(zip(chunks,weights),1):
-        end=elapsed+duration*weight/sum(weights)
-        f.write(f"{i}\n{stamp(elapsed)} --> {stamp(end)}\n{' '.join(chunk)}\n\n")
-        elapsed=end
+import hashlib
+import json
+from fractions import Fraction
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 
-# Coordenadas normalizadas sobre el recorte vertical. Configuración manual
-# opcional: boca.json con x, y, ancho y alto, todos entre 0 y 1.
-mouth=None
-cfg=pathlib.Path("boca.json")
-if cfg.exists():
-    c=json.loads(cfg.read_text())
-    mouth=tuple(round(c[k]*s) for k,s in zip(("x","y","ancho","alto"),(W,H,W,H)))
-else:
-    try:
-        import cv2, numpy as np
-        gray=cv2.cvtColor(np.asarray(img),cv2.COLOR_RGB2GRAY)
-        detector=cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_frontalface_default.xml")
-        faces=detector.detectMultiScale(gray,1.1,5,minSize=(65,65))
-        if len(faces)==1:
-            x,y,w,h=map(int,faces[0])
-            mouth=(x+w//2,y+int(h*.76),int(w*.30),max(4,int(h*.045)))
-    except ImportError:
-        pass
-if mouth:
-    x,y,mw,mh=mouth
-    if not (0<x<W and 0<y<H and 2<mw<W//2 and 1<mh<H//5):
-        raise ValueError("Coordenadas de boca no válidas")
-    print("Boca localizada:",mouth,flush=True)
-else:
-    print("No se detectó una cara única. Se usa movimiento de cámara; configurar boca.json para sincronizar la boca.",flush=True)
-(out/"diagnostico_animacion.json").write_text(json.dumps({"boca":mouth,"resolucion":[W,H],"duracion":duration}),encoding="utf-8")
-preview=img.copy()
-if mouth:
-    x,y,mw,mh=mouth
-    ImageDraw.Draw(preview).rectangle((x-mw//2,y-mh,x+mw//2,y+mh),outline="red",width=3)
-preview.save(out/"calibracion.jpg")
-n=math.ceil(duration*FPS)
-levels=[]
-for i in range(n):
-    a=int(i*rate/FPS)*channels
-    b=min(len(samples),int((i+1)*rate/FPS)*channels)
-    seg=samples[a:b:4]
-    levels.append(math.sqrt(sum(v*v for v in seg)/max(1,len(seg))))
-peak=max(100,max(levels))
-ff=shutil.which("ffmpeg")
-if not ff: raise RuntimeError("FFmpeg no disponible")
-vf="subtitles=salida/subtitulos.srt:force_style='FontName=DejaVu Sans,FontSize=17,Bold=1,Outline=2,Shadow=1,Alignment=2,MarginV=60'"
-cmd=[ff,"-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","pipe:0","-i",str(audio),"-vf",vf,"-c:v","libx264","-preset","ultrafast","-crf","23","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-shortest","-movflags","+faststart",str(out/"manolo.mp4")]
-p=subprocess.Popen(cmd,stdin=subprocess.PIPE)
-smooth=0
-try:
-    for i,level in enumerate(levels):
-        t=i/FPS
-        target=min(1,max(0,(level/peak-.045)*2.8))
-        smooth=.38*smooth+.62*target
-        frame=img.copy()
-        if mouth and smooth>.09:
-            x,y,mw,mh=mouth
-            # Apertura estilizada: deformación de la zona de la boca, no una
-            # reconstrucción facial ni sincronización fonética.
-            left=max(0,x-mw//2); right=min(W,x+mw//2)
-            top=max(0,y-mh); bottom=min(H,y+mh)
-            patch=img.crop((left,top,right,bottom))
-            extra=round(mh*smooth*1.6)
-            if extra>0:
-                patch=patch.resize((right-left,bottom-top+extra),Image.Resampling.BILINEAR)
-                mask=Image.new("L",patch.size,0)
-                ImageDraw.Draw(mask).ellipse((1,1,patch.width-2,patch.height-2),fill=255)
-                mask=mask.filter(ImageFilter.GaussianBlur(2))
-                frame.paste(patch,(left,top-extra//2),mask)
-        # Reencuadres suaves cada pocos segundos y movimiento en los acentos.
-        zoom=1.025+.025*(1+math.sin(t*.55))/2+.008*smooth
-        cw,ch=int(W/zoom),int(H/zoom)
-        dx=int((W-cw)*(.5+.32*math.sin(t*.37)))
-        dy=int((H-ch)*(.5+.22*math.sin(t*.29)))
-        frame=frame.crop((dx,dy,dx+cw,dy+ch)).resize((W,H),Image.Resampling.BILINEAR)
-        p.stdin.write(frame.tobytes())
-finally:
-    p.stdin.close()
-    status=p.wait()
-if status: raise RuntimeError(f"FFmpeg terminó con código {status}")
-print(f"Video generado: {duration:.1f} segundos")
+from PIL import ImageChops
+
+from audio import FPS
+from dibujar import W, H
+
+ARCHIVO_VIDEO = "manolo.mp4"
+
+
+def herramientas():
+    programs = {name: shutil.which(name) for name in ("ffmpeg", "ffprobe")}
+    missing = [name for name, path in programs.items() if not path]
+    if missing:
+        raise RuntimeError(f"Instala FFmpeg y ffprobe. Faltan: {', '.join(missing)}")
+    return programs
+
+
+def sha256(path):
+    with Path(path).open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def changed_pixels(first, second):
+    difference = ImageChops.difference(first, second).convert("L")
+    return sum(difference.histogram()[10:])
+
+
+def render_video(timeline, renderer, output, ffmpeg):
+    output = Path(output)
+    frames_dir = output / "fotogramas"
+    frames_dir.mkdir(exist_ok=True)
+    preview_indices = {min(timeline.total_frames - 1, round(timeline.total_frames * pct))
+                       for pct in (.035, .24, .47, .70, .92)}
+    preview_names = []
+    motion = []
+    lip_checks = {}
+    with tempfile.TemporaryDirectory(prefix=".render-", dir=output) as temp:
+        video = Path(temp) / ARCHIVO_VIDEO
+        cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "rawvideo",
+               "-pixel_format", "rgb24", "-video_size", f"{W}x{H}", "-framerate", str(FPS),
+               "-i", "pipe:0", "-i", str(timeline.audio_path), "-map", "0:v:0", "-map", "1:a:0",
+               "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "20",
+               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+               str(video)]
+        with subprocess.Popen(cmd, stdin=subprocess.PIPE) as encoder:
+            try:
+                for cue in timeline.cues:
+                    speech_frames = cue.speech_end_frame - cue.start_frame
+                    points = {cue.start_frame + min(speech_frames - 1, int(speech_frames * pct))
+                              for pct in (.13, .39, .66, .90)}
+                    crop_box = renderer.character_box(cue, cue.start_frame)
+                    samples = []
+                    actor = cue.scene["personaje"]
+                    for i in range(cue.start_frame, cue.end_frame):
+                        mouth = cue.mouth[i - cue.start_frame]
+                        frame = renderer.frame(cue, i, mouth)
+                        if i in points:
+                            samples.append(frame.crop(crop_box))
+                        if mouth >= .35 and actor not in lip_checks:
+                            closed = renderer.frame(cue, i, 0.0).crop(crop_box)
+                            changed = changed_pixels(frame.crop(crop_box), closed)
+                            if changed:
+                                lip_checks[actor] = {"fotograma": i, "pixeles": changed}
+                        if i in preview_indices:
+                            seconds = i / FPS
+                            name = f"{seconds:06.2f}s.jpg"
+                            frame.save(frames_dir / name, quality=91)
+                            preview_names.append(f"fotogramas/{name}")
+                        encoder.stdin.write(frame.tobytes())
+                    motion.append({"personaje": actor, "accion": cue.scene["accion"],
+                                   "fotogramas": sorted(points), "pixeles": max(
+                                       (changed_pixels(samples[0], sample) for sample in samples[1:]),
+                                       default=0)})
+                encoder.stdin.close()
+                if encoder.wait(timeout=45):
+                    raise RuntimeError("FFmpeg no pudo codificar el episodio")
+            except BaseException:
+                encoder.kill()
+                raise
+        video.replace(output / ARCHIVO_VIDEO)
+    return {"por_intervencion": motion, "boca_renderizada": lip_checks, "fotogramas": preview_names}
+
+
+def inspect_video(path, timeline, ffmpeg, ffprobe):
+    probe = subprocess.run([ffprobe, "-v", "error", "-show_streams", "-of", "json", str(path)],
+                           check=True, capture_output=True, timeout=30)
+    streams = json.loads(probe.stdout)["streams"]
+    if len(streams) != 2 or {s["codec_type"] for s in streams} != {"audio", "video"}:
+        raise ValueError("El MP4 debe contener exactamente una pista de vídeo y una de audio")
+    video, audio = sorted(streams, key=lambda s: s["codec_type"], reverse=True)
+    if video["codec_name"] != "h264" or audio["codec_name"] != "aac":
+        raise ValueError("El episodio requiere vídeo H.264 y audio AAC")
+    if (video["width"], video["height"]) != (W, H) or Fraction(video["avg_frame_rate"]) != FPS:
+        raise ValueError("Resolución vertical o velocidad de fotogramas incorrectas")
+    video_seconds, audio_seconds = float(video["duration"]), float(audio["duration"])
+    timing_error = max(abs(video_seconds - audio_seconds), abs(audio_seconds - timeline.duration),
+                       abs(video_seconds - timeline.total_frames / FPS),
+                       abs(float(video["start_time"])), abs(float(audio["start_time"])))
+    if timing_error > 1 / FPS + .001:
+        raise ValueError(f"Desajuste de tiempo en el MP4: {timing_error:.4f} s")
+    if int(video["nb_frames"]) != timeline.total_frames:
+        raise ValueError("El MP4 no contiene todos los fotogramas esperados")
+    decoded = subprocess.run([ffmpeg, "-v", "error", "-xerror", "-nostdin", "-nostats",
+                              "-progress", "pipe:1", "-threads", "2", "-i", str(path), "-map", "0:v:0",
+                              "-map", "0:a:0", "-f", "null", "-"], check=True, capture_output=True,
+                             text=True, timeout=120)
+    frames = [int(line.partition("=")[2]) for line in decoded.stdout.splitlines()
+              if line.startswith("frame=")]
+    if not frames or frames[-1] != timeline.total_frames or "progress=end" not in decoded.stdout:
+        raise ValueError("La decodificación completa no confirmó todos los fotogramas")
+    return {"resolucion": [W, H], "fps": FPS, "codec_video": "h264", "codec_audio": "aac",
+            "video_segundos": video_seconds, "audio_segundos": audio_seconds,
+            "diferencia_pistas_segundos": abs(video_seconds - audio_seconds),
+            "fotogramas_decodificados": frames[-1], "sha256": sha256(path)}

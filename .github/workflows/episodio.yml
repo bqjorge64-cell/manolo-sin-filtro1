@@ -1,62 +1,151 @@
 name: Generar episodio de Manolo
+
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'animar.py'
-      - 'generar.py'
-      - '.github/workflows/episodio.yml'
   schedule:
     - cron: '17 17 * * *'
   workflow_dispatch:
     inputs:
       prueba_voz:
-        description: Probar voz sin Gemini
+        description: Renderizar el guion fijo con Piper, sin Gemini ni archivo de producción
         type: boolean
-        default: false
+        default: true
+
 concurrency:
-  group: manolo-episodio
+  group: manolo-${{ inputs.prueba_voz && format('prueba-{0}', github.ref) || 'produccion' }}
   cancel-in-progress: false
+
 permissions:
-  contents: read
+  actions: read
+  contents: write
+
 jobs:
   generar:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Preparar guion fijo de prueba
-        if: ${{ inputs.prueba_voz }}
+        with:
+          persist-credentials: ${{ !inputs.prueba_voz }}
+
+      - name: Comprobar la fecha y el historial de producción
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRUEBA_VOZ: ${{ inputs.prueba_voz }}
+          RAMA_PRINCIPAL: ${{ github.event.repository.default_branch }}
         run: |
-          mkdir -p salida
-          printf '%s\n' 'Hoy mi jefe nos ha convocado a una reunión para decirnos que tenemos demasiadas reuniones. He preguntado si no podía mandarlo por correo. Ahora tengo otra reunión para hablar de mi actitud. Y mañana, otra vez la misma mierda.' > salida/guion.txt
-      - name: Generar guion
-        if: ${{ !inputs.prueba_voz }}
+          if [[ "$PRUEBA_VOZ" == true ]]; then
+            echo "accion=demo" >> "$GITHUB_OUTPUT"
+            echo "artefacto=prueba-voz-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$GITHUB_REF" != "refs/heads/$RAMA_PRINCIPAL" ]]; then
+            echo "::error::Selecciona la rama principal para generar un episodio de producción."
+            exit 1
+          fi
+          creada="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)"
+          fecha="${creada%%T*}"
+          artefacto="episodio-$fecha-$GITHUB_RUN_ID"
+          echo "fecha=$fecha" >> "$GITHUB_OUTPUT"
+          echo "artefacto=$artefacto" >> "$GITHUB_OUTPUT"
+          estado="$(python3 historial.py cargar --fecha "$fecha" --archivo .estado/historias.json)"
+          if [[ "$estado" == completo ]]; then
+            echo "Ya hay un episodio archivado para el $fecha (UTC)." >> "$GITHUB_STEP_SUMMARY"
+            echo "accion=omitir" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$GITHUB_RUN_ATTEMPT" -gt 1 ]]; then
+            archivos="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              --jq ".artifacts[] | select(.name == \"$artefacto\" and .expired == false) | .id")"
+            if [[ -n "$archivos" ]]; then
+              gh run download "$GITHUB_RUN_ID" --name "$artefacto" --dir salida
+              echo "accion=recuperar" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "accion=generar" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        if: steps.plan.outputs.accion == 'generar' || steps.plan.outputs.accion == 'demo'
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - uses: actions/cache@v4
+        if: steps.plan.outputs.accion == 'generar' || steps.plan.outputs.accion == 'demo'
+        with:
+          path: voces
+          key: ${{ runner.os }}-piper-davefx-sharvard-carlfm-mls_10246-mls_9972-${{ hashFiles('requirements.txt') }}
+
+      - name: Preparar Piper, voces, FFmpeg y fuentes
+        if: steps.plan.outputs.accion == 'generar' || steps.plan.outputs.accion == 'demo'
+        run: |
+          python -m pip install -r requirements.txt
+          python -m piper_tts.download_voices --download-dir voces \
+            es_ES-davefx-medium es_ES-sharvard-medium es_ES-carlfm-x_low es_ES-mls_10246-low es_ES-mls_9972-low
+          paquetes=()
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            paquetes+=(ffmpeg)
+          fi
+          if [[ ! -r /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]]; then
+            paquetes+=(fonts-dejavu-core)
+          fi
+          if (( ${#paquetes[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${paquetes[@]}"
+          fi
+          ffmpeg -version | sed -n '1p'
+          ffprobe -version | sed -n '1p'
+
+      - name: Generar y controlar el episodio de producción
+        if: steps.plan.outputs.accion == 'generar'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python3 generar.py
-      - uses: actions/setup-python@v5
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python animar.py --history .estado/historias.json --output salida --voices voces
+
+      - name: Renderizar y comprobar la prueba local de voces y animación
+        if: steps.plan.outputs.accion == 'demo'
+        run: python animar.py --demo --output salida --voices voces
+
+      - name: Preparar la entrega y los metadatos de TikTok
+        if: steps.plan.outputs.accion == 'generar'
+        env:
+          FECHA: ${{ steps.plan.outputs.fecha }}
+          ARTEFACTO: ${{ steps.plan.outputs.artefacto }}
+        run: |
+          python publicar.py prepare --episode-dir salida
+          python historial.py identificar --salida salida --fecha "$FECHA" --artefacto "$ARTEFACTO"
+
+      - name: Archivar el vídeo validado, el guion y el control de calidad
+        if: steps.plan.outputs.accion == 'generar' || steps.plan.outputs.accion == 'demo'
+        uses: actions/upload-artifact@v4
         with:
-          python-version: '3.11'
-      - name: Preparar voces
-        run: |
-          python -m pip install piper-tts==1.3.0
-          python -m piper.download_voices es_ES-davefx-medium
-      - name: Instalar FFmpeg
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg
-          fi
-          ffmpeg -version
-      - name: Renderizar dibujos animados 2D
-        run: |
-          python -m pip install Pillow
-          command -v ffmpeg
-          python animar.py
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() }}
-        with:
-          name: episodio
-          path: salida/
+          name: ${{ steps.plan.outputs.artefacto }}
+          path: |
+            salida/manolo.mp4
+            salida/*.json
+            salida/*.txt
+            salida/fotogramas/
           retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Registrar en el historial el episodio ya archivado
+        if: steps.plan.outputs.accion == 'generar' || steps.plan.outputs.accion == 'recuperar'
+        env:
+          FECHA: ${{ steps.plan.outputs.fecha }}
+          ARTEFACTO: ${{ steps.plan.outputs.artefacto }}
+        run: python3 historial.py registrar --salida salida --fecha "$FECHA" --artefacto "$ARTEFACTO"
+
+      - name: Conservar diagnósticos si falla el episodio
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            salida/*.json
+            salida/*.txt
+            salida/fotogramas/
+          retention-days: 7
+          if-no-files-found: ignore

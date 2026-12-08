@@ -1,0 +1,31 @@
+{
+  "titulo": "Error: entusiasmo insuficiente",
+  "descripcion": "La impresora de la oficina pide una sonrisa antes de imprimir. Manolo solo quiere una hoja de vacaciones.",
+  "hashtags": ["#ManoloSinFiltro", "#HumorDeOficina", "#Animacion2D", "#Vacaciones"],
+  "premisa": "La impresora exige una sonrisa para imprimir la solicitud de vacaciones de Manolo.",
+  "giro": "La impresora solo reconoce como sonrisa la cara de Manolo al enterarse de que la despiden.",
+  "remate": "Manolo se queda sin vacaciones cuando la impresora, ya despedida, pide su turno en Recursos Humanos.",
+  "escenas": [
+    {"lugar": "oficina", "personaje": "Manolo", "accion": "mirar", "emocion": "sorprendido", "texto": "La impresora me acaba de decir que sonría. La he desenchufado y ahora dice que sonría con sinceridad."},
+    {"lugar": "oficina", "personaje": "Laura", "accion": "teclear", "emocion": "neutro", "texto": "Le han puesto un detector de entusiasmo. Si no pasas el mínimo, te devuelve el trabajo."},
+    {"lugar": "oficina", "personaje": "Manolo", "accion": "encogerse", "emocion": "cansado", "texto": "Es una hoja de vacaciones, Laura. Si hace falta entusiasmo, que la imprima mi versión de agosto."},
+    {"lugar": "oficina", "personaje": "Laura", "accion": "senalar", "emocion": "ironico", "texto": "Ponte delante de la cámara y piensa en algo bonito. Pero dentro del horario, que luego nos descuentan."},
+    {"lugar": "oficina", "personaje": "Manolo", "accion": "asentir", "emocion": "cansado", "texto": "Estoy pensando en una playa sin cobertura. Me ha puesto cara de baja productividad."},
+    {"lugar": "oficina", "personaje": "Jefe", "accion": "caminar", "emocion": "alegre", "texto": "Ya veo que habéis descubierto nuestra nueva política de bienestar. Vamos a la sala para celebrarlo."},
+    {"lugar": "reunion", "personaje": "Jefe", "accion": "sentarse", "emocion": "neutro", "texto": "La impresora no os juzga. Os invita a sentir lo que la empresa necesita en cada momento."},
+    {"lugar": "reunion", "personaje": "Laura", "accion": "entregar", "emocion": "neutro", "texto": "Aquí tienes el primer informe del día. Ha impreso treinta copias de su propia felicitación."},
+    {"lugar": "reunion", "personaje": "Manolo", "accion": "reirse", "emocion": "ironico", "texto": "Estupendo. Una máquina que no trabaja y se felicita por ello. ¿Cuándo la hacéis directora?"},
+    {"lugar": "reunion", "personaje": "Jefe", "accion": "senalar", "emocion": "nervioso", "texto": "Tenemos que demostrar al proveedor que alguien ha impreso algo. Sonríe un segundo, Manolo, y nos vamos."},
+    {"lugar": "reunion", "personaje": "Manolo", "accion": "hablar", "emocion": "preocupado", "texto": "Si sonrío aquí, ¿luego puedo llorar en el coche o también pasa por administración?"},
+    {"lugar": "reunion", "personaje": "Laura", "accion": "teclear", "emocion": "sorprendido", "texto": "Dice que esa cara solo alcanza un nueve por ciento. El mínimo es setenta."},
+    {"lugar": "reunion", "personaje": "Manolo", "accion": "enfadarse", "emocion": "enfadado", "texto": "¿Y si le enseño la foto de la cena de Navidad? Ahí el que sonríe es el que ha cobrado."},
+    {"lugar": "reunion", "personaje": "Laura", "accion": "mirar", "emocion": "ironico", "texto": "Acaba de enviar esa foto a contabilidad como prueba de que les debemos una cena."},
+    {"lugar": "reunion", "personaje": "Jefe", "accion": "asentir", "emocion": "nervioso", "texto": "Que alguien cierre la puerta. Eso, como se entere la cafetera, nos monta un comité."},
+    {"lugar": "reunion", "personaje": "Jefe", "accion": "levantarse", "emocion": "enfadado", "texto": "Pues la devuelvo. El lunes venían a instalar una que también te obliga a aplaudir."},
+    {"lugar": "reunion", "personaje": "Manolo", "accion": "sorprenderse", "emocion": "alegre", "texto": "¿La vais a devolver de verdad? ¿Ni siquiera se queda a hacer informes desde casa?"},
+    {"lugar": "reunion", "personaje": "Laura", "accion": "mirar", "emocion": "sorprendido", "texto": "Ahora sí. Sonrisa detectada. Ha salido tu hoja, pero la casilla de vacaciones está vacía."},
+    {"lugar": "cafe", "personaje": "Manolo", "accion": "beber", "emocion": "cansado", "texto": "Fantástico. La última vez que sonreí por mi trabajo fue porque despedían a una impresora."},
+    {"lugar": "cafe", "personaje": "Laura", "accion": "entregar", "emocion": "preocupado", "texto": "Quería avisarte. Recursos Humanos le ha dado tu turno. Dice que tiene más papel acumulado."},
+    {"lugar": "cafe", "personaje": "Manolo", "accion": "encogerse", "emocion": "ironico", "texto": "Que le pongan una tumbona al lado del tóner. Y mañana, otra vez la misma mierda."}
+  ]
+}
