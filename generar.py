@@ -14,7 +14,7 @@ if not available:
 preferred = os.getenv("GEMINI_MODEL")
 choices = sorted(available, key=lambda m: (m != preferred, "latest" not in m, "lite" not in m))
 today = datetime.date.today().isoformat()
-prompt = f"""Escribe un episodio original de humor laboral para TikTok, fecha {today}. Personaje ficticio Manolo García, 43 años, español, sarcástico, voz grave, trabajador de oficina. Guion hablado de aproximadamente dos minutos, normalmente entre 210 y 310 palabras, variando naturalmente según la historia. Prioriza el ritmo y la calidad narrativa: no rellenes ni cortes la historia para alcanzar una duración exacta. Incluye gancho inmediato, situación absurda, escalada cómica, giro final y cierre 'Y mañana, otra vez la misma mierda'. No imites personajes reales ni inventes noticias. Devuelve únicamente JSON con claves titulo, guion y descripcion. La descripción debe identificar el contenido como generado con IA."""
+prompt = f"""Escribe una comedia laboral ORIGINAL en español para una serie de dibujos animados llamada Manolo Sin Filtro, fecha {today}. Entre 210 y 310 palabras en total, repartidas en 15 a 25 intervenciones breves de diálogo. Usa humor absurdo y sarcástico, con gancho, escalada y giro final. Reparto fijo: Manolo, Jefe, Laura. Devuelve únicamente JSON con titulo, descripcion (indicar generado con IA), escenas (lista). Cada escena tiene lugar (reunion, oficina o cafe), personaje (Manolo, Jefe o Laura), accion (hablar, senalar, encogerse, teclear o caminar) y texto (diálogo hablado, máximo 25 palabras). Usa acciones coherentes con el diálogo y cambia de lugar cuando tenga sentido. Si el personaje camina, usa oficina o cafe. En oficina usa Manolo o Laura o Jefe; en reunion pueden hablar todos. Final de Manolo: Y mañana, otra vez la misma mierda. No copies guiones ni personajes ajenos."""
 for model in choices[:6]:
     print("Probando modelo:", model, flush=True)
     try:
@@ -32,11 +32,17 @@ for model in choices[:6]:
 else:
     raise RuntimeError("Ninguno de los modelos probados admite la solicitud.")
 episode = json.loads("".join(p.get("text","") for p in result["candidates"][0]["content"]["parts"]))
-for field in ("titulo","guion","descripcion"):
+for field in ("titulo","descripcion"):
     if not isinstance(episode.get(field), str) or not episode[field].strip():
         raise ValueError("Respuesta incompleta")
-out = pathlib.Path("salida")
+scenes=episode.get("escenas")
+if not isinstance(scenes,list) or not 1<=len(scenes)<=30:
+    raise ValueError("Lista de escenas no valida")
+for s in scenes:
+    if s.get("personaje") not in ("Manolo","Jefe","Laura") or s.get("lugar") not in ("reunion","oficina","cafe") or s.get("accion") not in ("hablar","senalar","encogerse","teclear","caminar") or not isinstance(s.get("texto"),str) or not s["texto"].strip():
+        raise ValueError("Escena no valida")
+out=pathlib.Path("salida")
 out.mkdir(exist_ok=True)
-(out / f"{today}.json").write_text(json.dumps(episode, ensure_ascii=False, indent=2), encoding="utf-8")
-(out / "guion.txt").write_text(episode["guion"], encoding="utf-8")
-print("Guion generado correctamente")
+(out/"episodio.json").write_text(json.dumps(episode,ensure_ascii=False,indent=2),encoding="utf-8")
+(out/"guion.txt").write_text("\n".join(s["texto"] for s in scenes),encoding="utf-8")
+print("Guion animado generado correctamente")
